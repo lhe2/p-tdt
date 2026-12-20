@@ -59,7 +59,7 @@ km_fit <- survfit(Surv(km_df$tt.exit, km_df$status) ~ trt.recover, data = km_df)
 ggsurvplot(fit = km_fit, data = km_df,
            facet.by = "cohort"
            ) %++%
-  AddKMLines(km_df) + 
+  #AddKMLines(km_df) + #breaking
   scale_color_manual(values = c("#002F70", "#3C6FC4", "#DE738B", "#8E063B")) + 
   labs(caption = "rec duration = 0h")
 ```

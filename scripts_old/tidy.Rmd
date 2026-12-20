@@ -36,7 +36,18 @@ library(data.table) #rbindlist
 library(here)
 ```
 
-```{r loading}
+```{r}
+# 2026-12-19: temp loading before wrangling update
+dfs_import <- 
+  read.csv(here("data/clean/dev.csv"), header = TRUE) %>%
+    filter(!is.na(fate))
+```
+
+
+
+# ### redoing...
+
+```{r loading, eval = FALSE}
 # drop bugs with unknown fates (i.e. got lost)
 # separate cohort A expt bugs from the rest bc they had 48h initial exposure
 dfs_import <- list(
