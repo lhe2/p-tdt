@@ -39,7 +39,7 @@ library(here)
 ```{r}
 # 2026-12-19: temp loading before wrangling update
 dfs_import <- 
-  read.csv(here("data/clean/dev.csv"), header = TRUE) %>%
+  read.csv(here("data/clean/dev_old.csv"), header = TRUE) %>%
     filter(!is.na(fate))
 ```
 
@@ -51,9 +51,9 @@ dfs_import <-
 # drop bugs with unknown fates (i.e. got lost)
 # separate cohort A expt bugs from the rest bc they had 48h initial exposure
 dfs_import <- list(
-  all = read.csv(here("data/clean/dev.csv"), header = TRUE),
+  all = read.csv(here("data/clean/dev_old.csv"), header = TRUE),
   # cohortA = read.csv(here("data/clean/dev.csv"), header = TRUE) %>% filter(cohort == "A"),
-  noA = read.csv(here("data/clean/dev.csv"), header = TRUE) %>% filter(!(cohort == "A" & trt.duration > 0))
+  noA = read.csv(here("data/clean/dev_old.csv"), header = TRUE) %>% filter(!(cohort == "A" & trt.duration > 0))
   ) %>%
   lapply(., \(x){
     filter(x, !is.na(fate))

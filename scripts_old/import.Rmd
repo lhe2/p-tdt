@@ -258,14 +258,14 @@ df_cleaned <- df_filtered %>%
 today <- format(Sys.time(), "%y%m%d-%H%M")
 
 # export filtered df as raw per corrections
-write.csv(df_filtered, file = paste0(here("data/raw/"), "dev_", today, ".csv"), row.names = FALSE)
+write.csv(df_filtered, file = paste0(here("data/raw/old/"), "dev_", today, ".csv"), row.names = FALSE)
 
 # extract useful stuff
 df_cleaned %>%
   select(c("cohort", "shelf", "id", starts_with(c("trt", "jdate", "mass", "dh.")), "fate"),
          -c(ends_with(c("culled", "died", "pmd", "pmc")),
             starts_with("time"))) %>%
-  write.csv(., file = paste0(here("data/clean/dev.csv")), row.names = FALSE)
+  write.csv(., file = paste0(here("data/clean/dev_old.csv")), row.names = FALSE)
 ```
 
 ```{r}
