@@ -50,15 +50,15 @@ AddKMLines <- function(df, t0, ...){
   return(
     list(geom_vline(data = df, aes(xintercept = dt.recover,
                                    #group = !!!grp
-                                   ), 
-                    color = "skyblue", lty = "dashed"),
-         geom_vline(data = df, aes(xintercept = dt.return, 
-                                   group = interaction(!!!grp), # TODO still doesnt work as intended
-                                   #group = !!!grp
-                                   ), color = "orange"),
-         geom_vline(data = df, aes(xintercept = dt.enter,
-                                   #group = !!!grp
-                                   ), color = "red")
+    ), 
+    color = "skyblue", lty = "dashed"),
+    geom_vline(data = df, aes(xintercept = dt.return, 
+                              group = interaction(!!!grp), # TODO still doesnt work as intended
+                              #group = !!!grp
+    ), color = "orange"),
+    geom_vline(data = df, aes(xintercept = dt.enter,
+                              #group = !!!grp
+    ), color = "red")
     )
     
     # TODO/TOFIX would be nice when faceting by cohort to somehow make distinct

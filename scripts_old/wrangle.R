@@ -29,7 +29,7 @@ CalcSurvProps <- function(df, ...){
       ## from enter time
       st.enter0 = dt.enter,
       st.enter24 = st.enter0 + 24, # start of rec time, aka dt.recovery
-
+      
       ## from return time 
       st.ret0 = dt.return, # end of rec time, aka dt.enter+0, 24, 48
       st.ret24 = st.ret0 + 24,
@@ -37,7 +37,7 @@ CalcSurvProps <- function(df, ...){
       st.ret72 = st.ret48 + 24,
       st.ret96 = st.ret72 + 24
     ) %>%
-
+    
     ## code survival status at each timept
     mutate(
       across(starts_with("st."), ~ case_when(dt.exit > . ~ 1,
@@ -45,13 +45,13 @@ CalcSurvProps <- function(df, ...){
              .names = "{sub('st', 'status', col)}"),
     ) %>%
     select(-starts_with(c("st.", "dh."))) %>% #View()
-
+    
     #group_by(!!!grp) %>% # works with rlang::enquo but doesnt show names
     #.GroupTDT(...) %>% # meh
     group_by(...) %>%
     # group_by(cohort,
     #          trt.duration, trt.recover) %>% # for troubleshooting
-
+    
     # calc survival props
     summarise(
       n.total = n(),
@@ -73,24 +73,24 @@ CalcSurvProps <- function(df, ...){
       n.surv.ret24 = n.initial.ret48,
       n.surv.ret48 = n.initial.ret72,
       n.surv.ret72 = n.initial.ret96
-      ) %>%
+    ) %>%
     ungroup()
-    
+  
   ## fix calcs in 40C @ 0h, if cols exist
-    if(rlang::has_name(df, "trt.duration") & rlang::has_name(df, "trt.recover")){
-      df <- df %>%
-        mutate(n.initial.rec = case_when(trt.duration == 0 & trt.recover == 40 ~ n.initial.enter0,
-                                         TRUE ~ n.initial.rec),
-               n.surv.rec = case_when(trt.duration == 0 & trt.recover == 40 ~ n.initial.enter24,
-                                      TRUE ~ n.surv.rec))
-    } else if(rlang::has_name(df, "trt")){
-      df <- df %>%
-        mutate(n.initial.rec = case_when(trt == 40 ~ n.initial.enter0,
-                                         TRUE ~ n.initial.rec),
-               n.surv.rec = case_when(trt == 40 ~ n.initial.enter24,
-                                      TRUE ~ n.surv.rec))
-    } else return(df)
-    
+  if(rlang::has_name(df, "trt.duration") & rlang::has_name(df, "trt.recover")){
+    df <- df %>%
+      mutate(n.initial.rec = case_when(trt.duration == 0 & trt.recover == 40 ~ n.initial.enter0,
+                                       TRUE ~ n.initial.rec),
+             n.surv.rec = case_when(trt.duration == 0 & trt.recover == 40 ~ n.initial.enter24,
+                                    TRUE ~ n.surv.rec))
+  } else if(rlang::has_name(df, "trt")){
+    df <- df %>%
+      mutate(n.initial.rec = case_when(trt == 40 ~ n.initial.enter0,
+                                       TRUE ~ n.initial.rec),
+             n.surv.rec = case_when(trt == 40 ~ n.initial.enter24,
+                                    TRUE ~ n.surv.rec))
+  } else return(df)
+  
   df %>%
     pivot_longer(starts_with(c("n.initial", "n.surv")),
                  names_to = c(".value", "timept"),
@@ -105,23 +105,23 @@ CalcSurvProps <- function(df, ...){
            P.died = n.died/n.total,
            timept = case_when(timept == "enter0" ~ "enter",
                               TRUE ~ timept)
-           ) %>% #View()
+    ) %>% #View()
     pivot_longer(#starts_with(c("n.", "p.", "P.")),
-                 contains(c("surv", "died")), # = at the end of the timept
-                 names_to = c(".value", "status"), names_sep = "\\."
+      contains(c("surv", "died")), # = at the end of the timept
+      names_to = c(".value", "status"), names_sep = "\\."
     ) %>% #View()
     #mutate(timept = factor(timept, levels = c("enter", "rec", "ret0", "ret24", "ret48", "ret72"))) %>% View()
-  
-  ## omit "enter" and "rec" timepts for ctrls bc otherwise its a pita to get the math right lol
-  ## (you get negatives at 40C @ 0h bc of how initial vs surv counts are done)
-  # if(rlang::has_name(df, "trt.duration")){
-  #   #filter(df, !(trt.duration == 0 & timept %in% c("enter", "rec"))) %>%
-  #   mutate(n = case_when(timept %in% c("enter", "rec") ~ ))
-  #     return()
-  # } else if(rlang::has_name(df, "trt")){
-  #   filter(df, !(trt < 100 & timept %in% c("enter", "rec"))) %>%
-  #     return()
-  # } else return(df)
+    
+    ## omit "enter" and "rec" timepts for ctrls bc otherwise its a pita to get the math right lol
+    ## (you get negatives at 40C @ 0h bc of how initial vs surv counts are done)
+    # if(rlang::has_name(df, "trt.duration")){
+    #   #filter(df, !(trt.duration == 0 & timept %in% c("enter", "rec"))) %>%
+    #   mutate(n = case_when(timept %in% c("enter", "rec") ~ ))
+    #     return()
+    # } else if(rlang::has_name(df, "trt")){
+    #   filter(df, !(trt < 100 & timept %in% c("enter", "rec"))) %>%
+    #     return()
+    # } else return(df)
     
     ungroup()
   
