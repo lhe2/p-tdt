@@ -15,6 +15,6 @@ TODO
   - survival
   - km stuff
 
-here::i_am("scripts/analysis-stats.Rmd")
-source(here("scripts/wrangle.R"))
-source(here("scripts/R/tidy.R"))
+here::i_am("scripts_old/analysis-stats.Rmd")
+source(here("scripts_old/wrangle.R"))
+source(here("scripts_old/R/tidy.R"))

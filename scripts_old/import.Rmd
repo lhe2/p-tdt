@@ -35,7 +35,7 @@ library(tidyverse)
 library(lubridate) # for datetime parsing
 library(googlesheets4)
 
-here::i_am("scripts/import.Rmd")
+here::i_am("scripts_old/import.Rmd")
 library(here)
 ```
 
