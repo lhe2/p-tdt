@@ -1,0 +1,42 @@
+---
+title: "import tdt gsheets"
+date: "2026-12-19"
+---
+
+importing from gsheets
+
+# setup
+
+```{r}
+library(dplyr)
+library(googlesheets4)
+
+here::i_am("scripts/import.Rmd")
+library(here)
+```
+
+# import
+
+LAST RUN: 2026-12-19
+
+```{r}
+# import corrections:
+  # prefix "2025" to dates
+  # replace commas in notes
+  # remove "dv." col bc not correctly calculated in gsheets...
+  # drop other misc bulky cols
+
+
+read_sheet("https://docs.google.com/spreadsheets/d/1rxZSI-8ubhMkeM2Sh1xNi5IKF0Vt_BDFItAg_Ak476M/edit?gid=1826657546#gid=1826657546",
+             #sheet = "tdt jun 2025", 
+           sheet = "Copy of tdt jun 2025",
+           col_types = "c", na = c("#VALUE!", "--", "")) %>%
+  drop_na(id) %>%
+  mutate(across(starts_with("date."), ~ str_c("2025/", .x)),
+         across(notes, ~ gsub(pattern = ",", replacement = ";", .x))
+         ) %>%
+  rename(trt = treatment) %>%
+  select(-c(starts_with(c("dv", "h.")))) %>% 
+  write.csv(file = here("data/gsheets-import.csv"), row.names = FALSE)
+```
+

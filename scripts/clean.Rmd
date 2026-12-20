@@ -1,0 +1,192 @@
+---
+title: "clean tdt gsheets"
+date: "2026-12-19"
+---
+
+cleaning up tdt gsheets data (run whenever gsheets gets updated)
+
+LAST RUN: 2026-12-19
+
+# preamble
+
+
+```{r}
+library(tidyverse)
+library(lubridate) # date-time futzing
+
+here::i_am("scripts/clean.Rmd")
+library(here)
+```
+
+```{r}
+raw <- read.csv(here("data/gsheets-import.csv"))
+
+df <- raw
+```
+
+# filtering
+
+```{r}
+df1 <- df %>%
+  # expt bugs accidentally culled before 3rd
+  filter(!(trt.enter == "40" & !is.na(date.culled) & instar.exit < 3)) %>%
+  select(-c(instar.exit, # not calculated right otherwise
+            fate # inconsistently defined
+            )) 
+```
+
+
+# cleaning
+
+maybe to do
+- add instar exit?
+
+- renaming cols; dev binaries
+  - more consistent `trt` col naming
+  - better `is.pmd` definition for dead/culled bugs
+
+- make things NA
+  - drop inaccurate masses
+  - culled bugs =/= died bugs for some of the `date`/`time` cols
+  - ctrl bugs =/= expt bugs for some of the `trt` cols
+  
+- fixes
+  - align date/times for KMs
+  - fill back in missing recovery/return dates
+  - date conversions
+
+```{r}
+df2 <- df1 %>%
+  # treatment stuff #
+  # rename cols (T = temp, D = duration)
+  rename(trt.inT = trt.enter,
+         trt.inD = trt.exposure,
+         trt.recT = trt.recover,
+         trt.recD = trt.duration) %>%
+  # edit values for better consistency with expt/ctrls
+  mutate(trt.type = case_when(trt.inT == 40 ~ "expt",
+                              TRUE ~ "ctrl"),
+         trt.recD = case_when(trt.type == "expt" ~ trt.recD)) %>%
+  
+  # fixes #
+  # general/ctrl bugs
+  ## drop masses of bugs if they were already dead in the am (inaccurate)
+  pivot_longer(c(ends_with(c("3rd", "4th", "return")), -starts_with(c("time"))),
+               names_to = c(".value", "event"), names_sep = "\\.") %>%
+  mutate(mass = case_when(date == date.died & when.died == "am" ~ NA_real_,
+                          TRUE ~ as.numeric(mass))) %>%
+  pivot_wider(names_from = event, values_from = c("date", "mass"),
+              names_glue = "{.value}.{event}") %>% 
+    
+  ## other date/time fixes
+  ## edit handling of culled bugs (should NA exit times/when died)
+  ## for ctrls, add in date died as enter time (bc unspecified...)
+  mutate(time.died = case_when(!is.na(date.died) & is.na(date.culled) ~ time.died),
+         when.died = case_when(!is.na(date.died) ~ when.died),
+         
+         # do ctrls separately..
+         time.died = case_when(trt.type == "ctrl" & is.na(time.died) & !is.na(date.died) ~ time.enter,
+         TRUE ~ time.died)
+) %>% 
+  
+  ## survival status (i.e. if died or survived to cull)
+  ## note: no expt bugs past 4th but not all ctrl bugs to 4th
+  mutate(is.pmd = case_when(
+    trt.type == "ctrl" & !is.na(date.3rd) ~ 0, # 0 = reached culling pt if ctrl
+    !is.na(date.died) ~ 1, # 1 = died before expected end
+    # if NA, bug was lost or sth
+  )) %>%
+  
+  # exptal bugs
+  ## add missing dates & times for 0h recovery bugs
+  mutate(across(c("date.recover", "date.return"), 
+                ~ case_when(trt.recD == 0 ~ date.enter, 
+                            TRUE ~ .)),
+         across(c("time.recover", "time.return"), 
+                ~ case_when(trt.recD == 0 ~ time.enter, 
+                            TRUE ~ .))) %>%
+  
+  ## align timepts for tidier KMs (otherwise everything is off by like 5-10 min)
+  mutate(
+    ## R2 d2 pm expt bugs
+    time.return = case_when(date.hatch == "2025/7/7" & trt > 200 &
+                              !is.na(date.return) ~ time.hatch,
+                            TRUE ~ time.return),
+    ## R3 d2 expt bugs
+    time.recover = case_when(date.hatch == "2025/7/24" & trt > 100 &
+                               !is.na(date.return) ~ as.character(time.hatch),
+                             TRUE ~ time.recover)) %>%
+    ## R3 d2 26C
+  mutate(across(c("time.enter", "time.recover", "time.return"), 
+                ~ case_when(date.hatch == "2025/7/25" & trt == 26 ~ "12:00",
+                            TRUE ~ .))) %>%
+    ## align other times to time.enter for cleaner KMs (and drop stray ctrls)
+  mutate(across(c("time.recover", "time.return"),
+                ~ case_when(!is.na(.) & . != time.enter ~ time.enter,
+                            trt.type == "ctrl" ~ NA_character_,
+                            TRUE ~ .))) %>% 
+  
+  # date-time futzing
+  # create dt objects, then convert from char > date > numbers
+  ## decimal hrs
+  pivot_longer(c(starts_with(c("date.", "time.")) 
+                 & ends_with(c("hatch", "enter", "recover", "return", "died"))),
+               names_to = c(".value", "instar"),
+               names_sep = "\\."
+               ) %>%
+  mutate(dh = case_when(!is.na(date) ~ paste(date, time)),
+         dh = ymd_hm(dh), #) %>%
+    #filter((!is.na(date) | !is.na(time)) & is.na(dh)) %>% View()
+         dh = (yday(dh)*24 + hour(dh) + minute(dh)/60)) %>% 
+
+  pivot_wider(names_from = instar,
+              values_from = c("date", "time", "dh"),
+              names_glue = "{.value}.{instar}") %>% 
+  
+  ## format other dates to julian + rename
+  mutate(across(starts_with("date"), ymd),
+         across(starts_with("date"), as.numeric)) %>% # in days
+  rename_with(., ~ paste0("j", .), starts_with("date")) %>%
+  
+  ## fill in missing recover/return times
+  mutate(
+    dh.recover = case_when(
+      is.na(dh.recover) & is.na(dh.return) & (dh.died > dh.enter + trt.inD) ~ dh.enter + trt.inD,
+      TRUE ~ dh.recover),
+    jdate.recover = case_when(
+      is.na(jdate.recover) & !is.na(dh.recover) & cohort == "A" ~ jdate.enter + 2,
+      is.na(jdate.recover) & !is.na(dh.recover) & cohort != "A" ~ jdate.enter + 1,
+      TRUE ~ jdate.recover),
+    dh.return = case_when(
+      is.na(dh.return) & (dh.died > dh.recover + trt.inD) ~ dh.recover + trt.inD,
+      TRUE ~ dh.return),
+    jdate.return = case_when(
+      is.na(jdate.return) & !is.na(dh.return) & trt.recD == 24 ~ jdate.recover + 1,
+      is.na(jdate.return) & !is.na(dh.return) & trt.recD == 48 ~ jdate.recover + 2,
+      TRUE ~ jdate.return))
+```
+
+# export
+
+```{r}
+today <- format(Sys.time(), "%y%m%d-%H%M")
+
+# "raw" archival version
+write.csv(df2, file = paste0(here("data/raw/dev_"), today, ".csv"), row.names = FALSE)
+
+# extract useful stuff
+df2 %>%
+  select(c("cohort", "shelf", "id", "is.pmd",
+           starts_with(c("trt", "jdate", "mass", "dh.")), 
+           # omit for now..
+           # "sex",
+           )) %>% 
+  write.csv(., file = paste0(here("data/clean/dev.csv")), row.names = FALSE)
+```
+
+
+```{r}
+# cleanup
+rm(df, raw, df1, df2, today)
+```
+
