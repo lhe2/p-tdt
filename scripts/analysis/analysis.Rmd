@@ -1,0 +1,148 @@
+---
+title: "tdt analysis"
+date: "2026-12-20"
+---
+
+# setup
+
+```{r}
+here::i_am("scripts/analysis/analysis.Rmd")
+
+source(here::here("scripts/analysis/load-libs.R"))
+```
+
+```{r}
+# data
+source(here::here("scripts/wrangle/R/wrangle.R"))
+```
+
+
+```{r}
+# objects to be reused
+
+mods_km <- list() # km fits
+
+p <- list() # plots
+```
+
+# # exptal #
+
+# KMs (main)
+
+## enter to exit
+```{r}
+# fit
+mods_km <- list_modify(
+  mods_km,
+  EtoE.all = survfit(Surv(dur.EtoE, is.pmd) ~ trt.inD + trt.recT + trt.recD,
+                     data = dfs_tidy$wide),
+  EtoE.no40 = survfit(Surv(dur.EtoE, is.pmd) ~ trt.inD + trt.recT + trt.recD,
+                      data = filter(dfs_tidy$wide, trt != "40"))
+)
+
+# KMs look right if fitting only 1 var (i.e. cohort or trt.inD). 
+# when plotting, either specify no aes or specify aes for each var
+```
+
+```{r}
+# plots
+## facet 1
+ggsurvplot(mods_km$EtoE.no40,dfs_tidy$wide,
+           color = "trt.recT", linetype = "trt.recD",
+           ) +
+  facet_wrap(~trt.inD)
+
+ggsurvplot(mods_km$EtoE.all,dfs_tidy$wide,
+           color = "trt.recT", linetype = "trt.recD",
+           ) +
+  facet_wrap(~trt.inD)
+  
+## facet both
+ggsurvplot(mods_km$EtoE.all,dfs_tidy$wide,
+           color = "trt.recT", 
+           ) +
+  facet_grid(trt.recD ~ trt.inD) # TODO + km lines..? (need a summarised df tho)
+
+```
+
+
+## enter to recover
+```{r}
+# fits
+mods_km <- list_modify(
+  mods_km,
+  # EtoR = survfit(Surv(dur.EtoR, is.EtoR) ~ cohort + trt.inD,
+  #                data = dfs_tidy$wide), # kinda wonky if both
+  EtoR.trt = survfit(Surv(dur.EtoR, is.EtoR) ~ trt.inD,
+                     data = dfs_tidy$wide),
+  EtoR.coh = survfit(Surv(dur.EtoR, is.EtoR) ~ cohort,
+                     data = dfs_tidy$wide)
+)
+```
+
+```{r}
+# plots
+## fit both
+# ggsurvplot(mods_km$EtoR, dfs_tidy$wide, color = "cohort")
+# 
+# ggsurvplot(mods_km$EtoR, dfs_tidy$wide,
+#            color = "trt.inD")
+
+# fit 1
+ggsurvplot(mods_km$EtoR.trt, dfs_tidy$wide) 
+
+ggsurvplot(mods_km$EtoR.coh, dfs_tidy$wide)
+# so death starts happening at like ~48 h
+
+
+```
+
+## recover to return
+```{r}
+# fits
+mods_km <- list_modify(
+  mods_km,
+  RtoR = survfit(Surv(dur.RtoR, is.RtoR) ~ trt.inD + trt.recT + trt.recD,
+                 data = dfs_tidy$wide)
+)
+```
+
+```{r}
+# plots
+ggsurvplot(mods_km$RtoR, dfs_tidy$wide,
+           color = "trt.recT", linetype = "trt.recD",
+           ) +
+  facet_wrap(~trt.inD, scales = "free_x")
+
+```
+
+## return to exit
+```{r}
+# fits
+mods_km <- list_modify(
+  mods_km,
+  RtoE.all = survfit(Surv(dur.RtoE, is.RtoE) ~ trt.inD + trt.recT + trt.recD,
+                     data = dfs_tidy$wide),
+  RtoE.no40 = survfit(Surv(dur.RtoE, is.RtoE) ~ trt.inD + trt.recT + trt.recD,
+                      data = filter(dfs_tidy$wide, trt != "40"))
+)
+```
+
+```{r}
+# plots
+
+ggsurvplot(mods_km$RtoE.no40, dfs_tidy$wide,
+           color = "trt.recT", linetype = "trt.recD",
+           ) +
+  facet_wrap(~trt.inD)
+
+ggsurvplot(mods_km$RtoE.all, dfs_tidy$wide,
+           color = "trt.recT", linetype = "trt.recD",
+           ) +
+  facet_wrap(~trt.inD)
+
+```
+
+
+
+

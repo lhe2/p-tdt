@@ -1,0 +1,103 @@
+---
+title: "tdt wrangle"
+date: "2026-12-22"
+---
+
+tdt main df wrangling; `purl()` as needed to update the script for analyses
+
+```{r for purling, eval=FALSE, include=FALSE, purl=FALSE}
+here::i_am("scripts/wrangle/wrangle.Rmd") # set wd
+
+knitr::purl("wrangle.Rmd", here::here("scripts/wrangle/R/wrangle.R")) # purl current script
+  # save and apply updates to current .Rmd before purling!
+```
+
+# loading
+
+```{r about}
+# tdt-wrangle.R
+
+# knitted wrangling code for tdt data
+```
+
+```{r load libs and utils}
+library(tidyverse)
+library(here)
+
+# here("scripts/wrangle/summary.R")
+```
+
+```{r load data}
+df_in <- read.csv(here("data/clean/dev.csv"), header = TRUE) # wide
+```
+
+# main wrangle
+
+base any subsets off this main df
+
+includes:
+- KM math
+
+## KM mathing
+
+notes:
+
+- since 40C bugs have same enter/rec/ret times, use longest `trt` timepts to align KMs
+- for durations, full duration of if you survive to the end, otherwise time of death
+- for survival codes, `NA` if you died in the previous stage
+
+
+```{r KM mathing}
+df <- df_in %>%
+   mutate(
+      # get durations of time periods
+      dur.EtoE = dh.exit - dh.enter, # incls rec time
+      dur.EtoR = case_when(trt > 40 & !is.na(dh.recover) ~ dh.recover - dh.enter,
+                           trt == 40 & dh.exit - dh.enter > 48 ~ 48, # for comparison/alignment only
+                           TRUE ~ dur.EtoE),
+      dur.RtoR = case_when(trt > 40 & !is.na(dh.return) ~ dh.return - dh.recover, # ie trt.recD
+                           trt > 40 & is.na(dh.return) ~ dh.exit - dh.recover,
+                           # nothing for 40C...
+                           ),
+      dur.RtoE = case_when(trt > 40 ~ dh.exit - dh.return,
+                           trt == 40 ~ dur.EtoE,
+                           # TODO get durs of post24 and post48 subsets for trt==40 here?
+                           ),
+      
+      # code status based on Surv package (1 = death)
+      is.EtoR = case_when(dur.EtoE == dur.EtoR ~ 1,
+                          trt >= 40 & !is.na(dh.recover) ~ 0),
+      is.RtoR = case_when(!is.na(dh.return) ~ 0,
+                          !is.na(dh.recover) & is.na(dh.return) ~ 1),
+      is.RtoE = case_when(!is.na(dh.return) ~ 1 # assign only for those that made it to return
+                          ),
+      # misc
+      ## total time at 40C
+      dur.total40 = case_when(trt == 40 ~ dur.EtoE,
+                              trt > 40 & !is.na(dur.RtoE) ~ dur.EtoR + dur.RtoE,
+                              trt > 40 ~ dur.EtoR # exclude rec time
+                              ),
+    )
+```
+
+# other subsets
+
+# final export & cleanup
+
+export as `dfs_tidy`, factorise for immediate use in analysis script
+
+```{r export}
+dfs_tidy <- list(
+  wide = df
+  # wide_subset...
+) %>%
+  lapply(., \(x){
+    x %>%
+      mutate(across(starts_with(c("trt")), as.factor))
+  })
+```
+
+```{r cleanup}
+rm(df_in, df)
+```
+
