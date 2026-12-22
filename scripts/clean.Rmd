@@ -5,7 +5,7 @@ date: "2026-12-19"
 
 cleaning up tdt gsheets data (run whenever gsheets gets updated)
 
-LAST RUN: 2026-12-19
+LAST RUN: 2026-12-22
 
 # preamble
 
@@ -63,10 +63,12 @@ df2 <- df1 %>%
          trt.inD = trt.exposure,
          trt.recT = trt.recover,
          trt.recD = trt.duration) %>%
-  # edit values for better consistency with expt/ctrls
+  # edit values for better consistency with expt/ctrls/40s
   mutate(trt.type = case_when(trt.inT == 40 ~ "expt",
                               TRUE ~ "ctrl"),
-         trt.recD = case_when(trt.type == "expt" ~ trt.recD)) %>%
+         trt.recD = case_when(trt.type == "expt" ~ trt.recD),
+         trt.inD = case_when(trt == 40 ~ 0,
+                             TRUE ~ trt.inD)) %>%
   
   # fixes #
   # general/ctrl bugs
@@ -128,9 +130,16 @@ df2 <- df1 %>%
   
   # date-time futzing
   # create dt objects, then convert from char > date > numbers
+  ## assign exit times for ctrls (use enter time)
+  mutate(date.exit = case_when(!is.na(date.died) ~ date.died,
+                               !is.na(date.3rd) ~ date.3rd,
+                               !is.na(date.culled) ~ date.culled),
+         time.exit = case_when(!is.na(time.died) ~ time.died,
+                               !is.na(date.exit) ~ time.enter)) %>% 
+
   ## decimal hrs
   pivot_longer(c(starts_with(c("date.", "time.")) 
-                 & ends_with(c("hatch", "enter", "recover", "return", "died"))),
+                 & ends_with(c("hatch", "enter", "recover", "return", "died", "exit"))),
                names_to = c(".value", "instar"),
                names_sep = "\\."
                ) %>%
@@ -154,11 +163,11 @@ df2 <- df1 %>%
       is.na(dh.recover) & is.na(dh.return) & (dh.died > dh.enter + trt.inD) ~ dh.enter + trt.inD,
       TRUE ~ dh.recover),
     jdate.recover = case_when(
-      is.na(jdate.recover) & !is.na(dh.recover) & cohort == "A" ~ jdate.enter + 2,
-      is.na(jdate.recover) & !is.na(dh.recover) & cohort != "A" ~ jdate.enter + 1,
+      is.na(jdate.recover) & !is.na(dh.recover) & trt > 40 & cohort == "A" ~ jdate.enter + 2,
+      is.na(jdate.recover) & !is.na(dh.recover) & trt > 40 & cohort != "A" ~ jdate.enter + 1,
       TRUE ~ jdate.recover),
     dh.return = case_when(
-      is.na(dh.return) & (dh.died > dh.recover + trt.inD) ~ dh.recover + trt.inD,
+      is.na(dh.return) & (dh.died > dh.recover + trt.recD) ~ dh.recover + trt.recD,
       TRUE ~ dh.return),
     jdate.return = case_when(
       is.na(jdate.return) & !is.na(dh.return) & trt.recD == 24 ~ jdate.recover + 1,
@@ -182,11 +191,7 @@ df2 %>%
            # "sex",
            )) %>% 
   write.csv(., file = paste0(here("data/clean/dev.csv")), row.names = FALSE)
-```
 
-
-```{r}
 # cleanup
 rm(df, raw, df1, df2, today)
 ```
-
