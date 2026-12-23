@@ -24,7 +24,7 @@ knitr::purl("wrangle.Rmd", here::here("scripts/wrangle/R/wrangle.R")) # purl cur
 library(tidyverse)
 library(here)
 
-# here("scripts/wrangle/summary.R")
+# source(here("scripts/wrangle/summary.R"))
 ```
 
 ```{r load data}
@@ -49,34 +49,48 @@ notes:
 
 ```{r KM mathing}
 df <- df_in %>%
-   mutate(
-      # get durations of time periods
-      dur.EtoE = dh.exit - dh.enter, # incls rec time
-      dur.EtoR = case_when(trt > 40 & !is.na(dh.recover) ~ dh.recover - dh.enter,
-                           trt == 40 & dh.exit - dh.enter > 48 ~ 48, # for comparison/alignment only
-                           TRUE ~ dur.EtoE),
-      dur.RtoR = case_when(trt > 40 & !is.na(dh.return) ~ dh.return - dh.recover, # ie trt.recD
-                           trt > 40 & is.na(dh.return) ~ dh.exit - dh.recover,
-                           # nothing for 40C...
-                           ),
-      dur.RtoE = case_when(trt > 40 ~ dh.exit - dh.return,
-                           trt == 40 ~ dur.EtoE,
-                           # TODO get durs of post24 and post48 subsets for trt==40 here?
-                           ),
-      
-      # code status based on Surv package (1 = death)
-      is.EtoR = case_when(dur.EtoE == dur.EtoR ~ 1,
-                          trt >= 40 & !is.na(dh.recover) ~ 0),
-      is.RtoR = case_when(!is.na(dh.return) ~ 0,
-                          !is.na(dh.recover) & is.na(dh.return) ~ 1),
-      is.RtoE = case_when(!is.na(dh.return) ~ 1 # assign only for those that made it to return
-                          ),
-      # misc
-      ## total time at 40C
-      dur.total40 = case_when(trt == 40 ~ dur.EtoE,
-                              trt > 40 & !is.na(dur.RtoE) ~ dur.EtoR + dur.RtoE,
-                              trt > 40 ~ dur.EtoR # exclude rec time
-                              ),
+  mutate(
+    # numeric stuff for filtering later
+    dur.in = trt.inD,
+    dur.rec = trt.recD,
+    
+    # for KMs
+    ## get (relative) durations of time periods (in hours)
+    dur.EtoE = dh.exit - dh.enter, # incls rec time
+    dur.EtoR = case_when(trt > 40 & !is.na(dh.recover) ~ dh.recover - dh.enter,
+                         trt == 40 & dh.exit - dh.enter > 48 ~ 48, # for comparison/alignment only
+                         trt >= 40 ~ dur.EtoE),
+    dur.RtoR = case_when(trt > 40 & !is.na(dh.return) ~ dh.return - dh.recover, # ie trt.recD
+                         trt > 40 & is.na(dh.return) ~ dh.exit - dh.recover,
+                         # nothing for 40C...
+                         ),
+    dur.RtoE = case_when(trt > 40 ~ dh.exit - dh.return,
+                         trt == 40 ~ dur.EtoE,
+                         ),
+    
+    # code status based on Surv package (1 = death)
+    is.EtoR = case_when(dur.EtoE == dur.EtoR ~ 1,
+                        trt >= 40 & !is.na(dh.recover) ~ 0),
+    is.RtoR = case_when(!is.na(dh.return) ~ 0,
+                        !is.na(dh.recover) & is.na(dh.return) ~ 1),
+    is.RtoE = case_when(!is.na(dh.return) ~ 1 # assign only for those that made it to return
+                        ),
+    # misc but depends on KM math
+    ## total time at 40C
+    dur.total40 = case_when(trt == 40 ~ dur.EtoE,
+                            trt > 40 & !is.na(dur.RtoE) ~ dur.EtoR + dur.RtoE,
+                            trt > 40 ~ dur.EtoR # exclude rec time
+                            ),
+    ## convert to stdised timepts (absolute)
+    ## these are the "ends" of the tps?
+    sdh.enter = 0,
+    sdh.recover = case_when(trt > 40 ~ trt.inD,
+                            # nothing for 40C?
+                            ),
+    sdh.return = case_when(trt == 40 ~ 0,
+                           trt > 40 ~ trt.inD + dur.RtoR),
+    sdh.exit = case_when(trt > 40 ~ trt.inD + trt.recD + dur.RtoE,
+                        TRUE ~ dur.RtoE)
     )
 ```
 

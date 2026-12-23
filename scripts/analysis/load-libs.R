@@ -5,6 +5,7 @@
 # libraries & utils ---------------------------------------------------------------
 # libs
 library(tidyverse)
+set_theme(theme_bw()) # default: theme_grey
 
 #library(patchwork)
 library(survival) # Surv()
@@ -14,7 +15,7 @@ library(here)
 
 # util fns
 
-#here("scripts/wrangle/summary.R")
+source(here("scripts/wrangle/summary.R"))
 
 ## saving figs
 ResToFig <- function(filename){

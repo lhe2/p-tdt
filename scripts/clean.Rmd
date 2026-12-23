@@ -92,7 +92,7 @@ df2 <- df1 %>%
 ) %>% 
   
   ## survival status (i.e. if died or survived to cull)
-  ## note: no expt bugs past 4th but not all ctrl bugs to 4th
+  ## note: no expt bugs past 4th but not all ctrl bugs to 4th, so use 3rd
   mutate(is.pmd = case_when(
     trt.type == "ctrl" & !is.na(date.3rd) ~ 0, # 0 = reached culling pt if ctrl
     !is.na(date.died) ~ 1, # 1 = died before expected end
@@ -131,8 +131,8 @@ df2 <- df1 %>%
   # date-time futzing
   # create dt objects, then convert from char > date > numbers
   ## assign exit times for ctrls (use enter time)
-  mutate(date.exit = case_when(!is.na(date.died) ~ date.died,
-                               !is.na(date.3rd) ~ date.3rd,
+  mutate(date.exit = case_when(trt < 40 & !is.na(date.3rd) ~ date.3rd, # some ctrls die after 3rd
+                               !is.na(date.died) ~ date.died,
                                !is.na(date.culled) ~ date.culled),
          time.exit = case_when(!is.na(time.died) ~ time.died,
                                !is.na(date.exit) ~ time.enter)) %>% 
