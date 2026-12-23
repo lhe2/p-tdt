@@ -27,6 +27,15 @@ p <- list() # plots
 
 # # exptal #
 
+# sample sizes
+
+```{r}
+dfs_tidy$wide %>%
+  group_by(trt.inD, trt.recD, trt.recT) %>%
+  summarise(N=n())
+```
+
+
 # KMs (main)
 
 ## enter to exit
@@ -34,6 +43,8 @@ p <- list() # plots
 # fit
 mods_km <- list_modify(
   mods_km,
+  EtoE.40 = survfit(Surv(dur.EtoE, is.pmd) ~ trt.inD,
+                     data = filter(dfs_tidy$wide, trt == "40")),
   EtoE.all = survfit(Surv(dur.EtoE, is.pmd) ~ trt.inD + trt.recT + trt.recD,
                      data = dfs_tidy$wide),
   EtoE.no40 = survfit(Surv(dur.EtoE, is.pmd) ~ trt.inD + trt.recT + trt.recD,
@@ -46,20 +57,44 @@ mods_km <- list_modify(
 
 ```{r}
 # plots
+p <- list_modify(
+  p,
+  EtoE.40 = ggsurvplot(mods_km$EtoE.40, dfs_tidy$wide,
+           #facet.by = "trt.inD",
+           xscale = 24, break.x.by = 48)
+  )
+
 ## facet 1
-ggsurvplot(mods_km$EtoE.no40,dfs_tidy$wide,
+p <- list_modify(
+  p,
+  EtoE.no40 = 
+    ggsurvplot(mods_km$EtoE.no40,dfs_tidy$wide,
            color = "trt.recT", linetype = "trt.recD",
+           xscale = 24, break.x.by = 48
            ) +
+  scale_color_manual(values = c("#7570B3", "#66C2A5" ,
+                                #"#1B9E77",
+                                "#D95F02" )) +
   facet_wrap(~trt.inD)
+  #facet_grid(trt.recD~trt.inD)
+  
+)
+
+p$EtoE.40$plot + p$EtoE.no40$plot +
+  plot_layout(widths = 1:2,
+              axes = "collect")
+
 
 ggsurvplot(mods_km$EtoE.all,dfs_tidy$wide,
            color = "trt.recT", linetype = "trt.recD",
+           xscale = 24, break.x.by = 48
            ) +
   facet_wrap(~trt.inD)
   
 ## facet both
 ggsurvplot(mods_km$EtoE.all,dfs_tidy$wide,
            color = "trt.recT", 
+           xscale = 24, break.x.by = 48
            ) +
   facet_grid(trt.recD ~ trt.inD) # TODO + km lines..? (need a summarised df tho)
 
@@ -67,6 +102,7 @@ ggsurvplot(mods_km$EtoE.all,dfs_tidy$wide,
 
 
 ## enter to recover
+
 ```{r}
 # fits
 mods_km <- list_modify(
@@ -74,9 +110,9 @@ mods_km <- list_modify(
   # EtoR = survfit(Surv(dur.EtoR, is.EtoR) ~ cohort + trt.inD,
   #                data = dfs_tidy$wide), # kinda wonky if both
   EtoR.trt = survfit(Surv(dur.EtoR, is.EtoR) ~ trt.inD,
-                     data = dfs_tidy$wide),
+                     data = filter(dfs_tidy$wide, trt.type == "expt")),
   EtoR.coh = survfit(Surv(dur.EtoR, is.EtoR) ~ cohort,
-                     data = dfs_tidy$wide)
+                     data = filter(dfs_tidy$wide, trt.type == "expt"))
 )
 ```
 
@@ -89,11 +125,14 @@ mods_km <- list_modify(
 #            color = "trt.inD")
 
 # fit 1
-ggsurvplot(mods_km$EtoR.trt, dfs_tidy$wide) 
+ggsurvplot(mods_km$EtoR.trt, dfs_tidy$wide,
+           #xscale = 24, 
+           break.x.by = 24) 
 
-ggsurvplot(mods_km$EtoR.coh, dfs_tidy$wide)
+ggsurvplot(mods_km$EtoR.coh, dfs_tidy$wide,
+           #xscale = 24, 
+           break.x.by = 24)
 # so death starts happening at like ~48 h
-
 
 ```
 
@@ -103,6 +142,8 @@ ggsurvplot(mods_km$EtoR.coh, dfs_tidy$wide)
 mods_km <- list_modify(
   mods_km,
   RtoR = survfit(Surv(dur.RtoR, is.RtoR) ~ trt.inD + trt.recT + trt.recD,
+                 data = dfs_tidy$wide),
+  RtoR.abs = survfit(Surv(sdh.recover, sdh.return, is.RtoR) ~ trt.inD + trt.recT + trt.recD,
                  data = dfs_tidy$wide)
 )
 ```
@@ -111,8 +152,16 @@ mods_km <- list_modify(
 # plots
 ggsurvplot(mods_km$RtoR, dfs_tidy$wide,
            color = "trt.recT", linetype = "trt.recD",
+           break.x.by = 24
            ) +
-  facet_wrap(~trt.inD, scales = "free_x")
+  facet_wrap(~trt.inD) +
+    scale_color_manual(values = c("#7570B3", "#66C2A5" ,"#D95F02" ))
+
+# nice in concept (to show the actual time) but ggsurvplot shows relative by default.. i think a technically correct plot tho?
+# ggsurvplot(mods_km$RtoR.abs, dfs_tidy$wide,
+#            color = "trt.recT", linetype = "trt.recD",
+#            ) +
+#   facet_wrap(~trt.inD)
 
 ```
 
@@ -130,19 +179,213 @@ mods_km <- list_modify(
 
 ```{r}
 # plots
-
 ggsurvplot(mods_km$RtoE.no40, dfs_tidy$wide,
            color = "trt.recT", linetype = "trt.recD",
+           break.x.by = 48
            ) +
   facet_wrap(~trt.inD)
 
 ggsurvplot(mods_km$RtoE.all, dfs_tidy$wide,
            color = "trt.recT", linetype = "trt.recD",
+           break.x.by = 48
            ) +
+      scale_color_manual(values = c("#7570B3", "#66C2A5" ,"#D95F02", "red" )) +
+  scale_linetype_manual(values = c("solid", "solid", "22")) +
   facet_wrap(~trt.inD)
+
+```
+# durations vs trts
+
+```{r}
+# df prep
+df <- dfs_tidy$wide %>%
+  filter(trt.type == "expt") %>%
+  group_by(across(starts_with("trt")),
+           # cohort?
+           ) %>%
+  summarise(avg.total40 = mean(dur.total40, na.rm = TRUE),
+            se.total40 = se(dur.total40),
+            avg.RtoE = mean(dur.RtoE, na.rm = TRUE),
+            se.RtoE = se(dur.RtoE)
+            ) %>% #View()
+  SSToLong()
+```
+
+```{r}
+df %>%
+  ggplot(aes(y = avg, x = trt.recT,
+             lty = trt.recD, shape = trt.recD,
+             col = trt.recD,
+             group = trt.recD)) +
+  geom_point(size = 2) + 
+  geom_line() +
+  geom_errorbar(aes(ymax = avg + se, ymin = avg - se),
+                lty = "solid", width = 0.25, show.legend = FALSE) +
+  facet_grid(response ~ trt.inD,
+             scales = "free_x",
+             labeller = labeller(response = c("RtoE" = "post-recovery to death",
+                                              "total40" = "total time at 40C"))
+             ) +
+  labs(y = "hrs",
+       x = "recovery temp",
+       col = "recovery\nduration (hrs)", shape = "recovery\nduration (hrs)",
+       lty = "recovery\nduration (hrs)") +
+  scale_color_manual(values = c("#E31A1C", "#FF7F00", "#FDBF6F"))
+
+```
+
+seems like survivor bias w the 48h L O L...?
+- w/ 24h initial exposure, rec doesnt do much. (everyone keeps dying) 
+- w/ 48h initial exposure, rec actually helps a bit... 
+  - getting that fun pointy shape again with 48h recovery
+  - and a downward trend instead w only 24h recovery (too short to repair, just metabolism?)
+- overall has this like, inertial vibe LOL
+
+# surv props 
+
+```{r}
+df <- dfs_tidy$wide %>%
+  filter(trt.type == "expt") %>%
+  mutate(
+    # died at the end of the period? (mortality, so 0 = survived)
+    # is.EtoR = case_when(dur.rec > 0 & !is.na(dh.recover) ~ 0,
+    #                       dur.rec > 0 & is.na(dh.recover) ~ 1),
+    # is.RtoR = case_when(dur.rec > 0 & !is.na(dh.return) ~ 0,
+    #                       dur.rec > 0 & is.na(dh.return) ~ 1),
+    # post-rec times
+    is.to48 = case_when(!is.na(dh.return) & dh.exit < dh.recover + 48 ~ 1,
+                          dh.exit > dh.recover + 48 ~ 0),
+    is.to96 = case_when(is.to48 == 0 & dh.exit < dh.recover + 96 ~ 1,
+                          dh.exit > dh.recover + 96 ~ 0),
+    is.to144 = case_when(is.to96 == 0 & dh.exit < dh.recover + 144 ~ 1,
+                          dh.exit > dh.recover + 144 ~ 0),
+    # more if needed...
+  ) %>% 
+  group_by(across(starts_with("trt."))) %>%
+  summarise(# counts at start
+            N.enter = n(), 
+            N.EtoR = N.enter,
+            N.RtoR = sum(!is.na(dh.recover)),
+            N.RtoE = sum(!is.na(dh.return)),
+            N.to48 = N.enter,
+            N.to96 = sum(is.to48 == 0, na.rm = TRUE),
+            N.to144 = sum(is.to96 == 0, na.rm = TRUE),
+            
+            # mortality at end
+            across(c(starts_with("is."), -"is.pmd"), 
+                   ~ sum(.x == 1, na.rm = TRUE),
+                   .names = "{sub('is', 'died', .col)}"),
+            # survival at end
+            across(c(starts_with("is."), -"is.pmd"), 
+                   ~ sum(.x == 0, na.rm = TRUE),
+                   .names = "{sub('is', 'surv', .col)}"),
+            
+            # # mortality props
+            # prop.EtoR = n.EtoR/N.total,
+            # prop.RtoR = n.RtoR/N.RtoR,
+            # prop.RtoE = n.RtoE/N.RtoE,
+            # prop.to48 = n.to48/N.total,
+            # prop.to96 = n.to96/N.to96,
+            # prop.to144 = n.to144/N.to144
+            
+            ) %>% #View()
+  #ungroup() %>%
+  # drop values for things w/o data
+  mutate(
+    across(ends_with(c("toR", "toE")), ~ case_when(trt.inD == 0 ~ NA_real_,
+                                                   TRUE ~ .x)),
+    # across(contains(".to"), ~ case_when(trt.inD != 0 ~ NA_real_,
+    #                                                TRUE ~ .x)),
+        ) %>% #View()
+  # # pivot 2?
+  # pivot_longer(starts_with(c("died", "surv")),
+  #                        names_to = c("status", ".value"),
+  #                        names_sep = "\\.") %>% View()
+  
+  # the wrong pivot....?
+  select(-ends_with("RtoE")) %>%
+  pivot_longer(c(starts_with(c("n.", "died", "surv")), -"N.enter"),
+               names_to = c(".value", "stage"), names_sep = "\\.") %>%
+  mutate(stage = factor(stage, levels = c("EtoR", "RtoR", #"RtoE",
+                                          "to48", "to96", "to144"))) %>%
+  drop_na() %>% #View()
+  pivot_longer(c("died", "surv"),
+               names_to = "status", values_to = "n") %>%
+  mutate(prop = n/N.enter) # way easier to just plot a single number LOL
+```
+
+```{r}
+.plotfn <- function(x){
+  x %>%
+    ggplot(aes(y = prop, # if using prop, then these all add to 100%
+               x = stage,
+               fill = status)) +
+    geom_col() +
+    facet_grid(trt.recT ~ trt.recD,
+               labeller = labeller(trt.recD = c(`24` = "24h recovery",
+                                                `48` = "48h recovery"))
+               ) +
+    scale_x_discrete(labels = c("EtoR" = "initial exposure", "RtoR" = "recovery period",
+                                "to48" = "0-48h", "to96" = "48-96h", "to144" = "96-144h"),
+                     guide = guide_axis(angle = 45)) +
+    labs(x = "experiment stage") #+
+    #ylim(c(0, 1))
+    
+}
+
+p <- list_modify(
+  p,
+  d1 = df %>%
+  filter(trt.inD == 0, status == "died") %>%
+  .plotfn() +
+  labs(caption = "40C forever"), #+
+  #ylim(c(0, 1)),
+  d2 = df %>%
+  filter(trt.inD == 24, status == "died") %>%
+  .plotfn() +
+  labs(title = "24h initial exposure"), #+
+ # ylim(c(0, 0.75))
+ 
+  d3 = df %>%
+  filter(trt.inD == 48, status == "died") %>%
+  .plotfn() +
+  labs(title = "48 initial exposure") #+
+  #ylim(c(0, 0.75))
+  
+)
+
+
+p$d1 
+  p$d2 + p$d3 + plot_layout(axes = "collect_x",
+                            guides = "collect")
+
+
 
 ```
 
 
 
+
+# # ctrls # 
+
+# KMs
+
+```{r}
+# fit
+mods_km <- list_modify(
+  mods_km,
+  EtoE.ctrls = survfit(Surv(dur.EtoE, # convert to days
+                            is.pmd) ~ trt,
+                     data = filter(dfs_tidy$wide, trt.type == "ctrl")),
+)
+
+# basically, no one rly dies up to 3rd lol
+```
+
+```{r}
+# plot
+ggsurvplot(mods_km$EtoE.ctrls, dfs_tidy$wide,
+           break.x.by = 48, xscale = 24 # in days
+           )
+```
 
