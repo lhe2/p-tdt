@@ -36,7 +36,9 @@ dfs_tidy$wide %>%
 ```
 
 
-# KMs (main)
+# KMs
+
+survival at different time pts?
 
 ## enter to exit
 ```{r}
@@ -64,6 +66,8 @@ p <- list_modify(
            xscale = 24, break.x.by = 48)
   )
 
+p$EtoE.40
+
 ## facet 1
 p <- list_modify(
   p,
@@ -72,18 +76,12 @@ p <- list_modify(
            color = "trt.recT", linetype = "trt.recD",
            xscale = 24, break.x.by = 48
            ) +
-  scale_color_manual(values = c("#7570B3", "#66C2A5" ,
-                                #"#1B9E77",
-                                "#D95F02" )) +
+  scale_color_manual(values = c("#7570B3", "#66C2A5", "#D95F02" )) +
   facet_wrap(~trt.inD)
   #facet_grid(trt.recD~trt.inD)
-  
 )
 
-p$EtoE.40$plot + p$EtoE.no40$plot +
-  plot_layout(widths = 1:2,
-              axes = "collect")
-
+p$EtoE.no40
 
 ggsurvplot(mods_km$EtoE.all,dfs_tidy$wide,
            color = "trt.recT", linetype = "trt.recD",
@@ -99,6 +97,14 @@ ggsurvplot(mods_km$EtoE.all,dfs_tidy$wide,
   facet_grid(trt.recD ~ trt.inD) # TODO + km lines..? (need a summarised df tho)
 
 ```
+
+```{r}
+# patchworks
+p$EtoE.40$plot + p$EtoE.no40$plot +
+  plot_layout(widths = 1:2,
+              axes = "collect")
+```
+
 
 
 ## enter to recover
@@ -183,13 +189,16 @@ ggsurvplot(mods_km$RtoE.no40, dfs_tidy$wide,
            color = "trt.recT", linetype = "trt.recD",
            break.x.by = 48
            ) +
+   scale_color_manual(values = c("#7570B3", "#66C2A5" ,"#D95F02" )) +
   facet_wrap(~trt.inD)
+
+
 
 ggsurvplot(mods_km$RtoE.all, dfs_tidy$wide,
            color = "trt.recT", linetype = "trt.recD",
            break.x.by = 48
            ) +
-      scale_color_manual(values = c("#7570B3", "#66C2A5" ,"#D95F02", "red" )) +
+      scale_color_manual(values = c("#7570B3", "#66C2A5" ,"#D95F02", "red2" )) +
   scale_linetype_manual(values = c("solid", "solid", "22")) +
   facet_wrap(~trt.inD)
 
@@ -335,36 +344,89 @@ df <- dfs_tidy$wide %>%
 
 p <- list_modify(
   p,
-  d1 = df %>%
-  filter(trt.inD == 0, status == "died") %>%
-  .plotfn() +
-  labs(caption = "40C forever"), #+
-  #ylim(c(0, 1)),
-  d2 = df %>%
-  filter(trt.inD == 24, status == "died") %>%
-  .plotfn() +
-  labs(title = "24h initial exposure"), #+
- # ylim(c(0, 0.75))
- 
-  d3 = df %>%
-  filter(trt.inD == 48, status == "died") %>%
-  .plotfn() +
-  labs(title = "48 initial exposure") #+
-  #ylim(c(0, 0.75))
+  propmort_40 = df %>%
+    filter(trt.inD == 0, status == "died") %>%
+    .plotfn() +
+    #ylim(c(0, 1)) +
+    labs(caption = "40C forever"), 
   
+  propmort_in24 = df %>%
+    filter(trt.inD == 24, status == "died") %>%
+    .plotfn() +
+    #ylim(c(0, 0.75)) +
+    labs(title = "24h initial exposure"), 
+ 
+  propmort_in48 = df %>%
+    filter(trt.inD == 48, status == "died") %>%
+    .plotfn() +
+    #ylim(c(0, 0.75)) +
+    labs(title = "48 initial exposure")
 )
 
-
-p$d1 
-  p$d2 + p$d3 + plot_layout(axes = "collect_x",
-                            guides = "collect")
-
-
+p$propmort_40
+p$propmort_in24
+p$propmort_in48
 
 ```
 
+```{r}
+# patchworks
+#p$d1 + # kinda crazy w this one
+  p$d2 + p$d3 + plot_layout(axes = "collect_x",
+                            guides = "collect")
+```
 
+# misc EDAs
 
+## mass after return
+
+an old leftover thing from looking at the mass of expt bugs that reached 3rd instar after rec (and comparing to their constant temp counterparts...?)
+
+(not a very srs analysis tbf, more of a curiousity)
+
+```{r}
+df <- dfs_tidy$wide %>%
+  mutate(tt.return = jdate.return - jdate.hatch,
+         tt.3rd = jdate.3rd - jdate.hatch,
+         across(c(trt.inD, trt.recD),
+                ~ case_when(trt.type == "ctrl" ~ "constant",
+                            TRUE ~ .x))
+         ) %>%
+  group_by(across(starts_with("trt"))) %>%
+  summarise(N = n(),
+            across(c("tt.return", "mass.return", "tt.3rd", "mass.3rd"),
+                   list(n = ~ sum(!is.na(.x)),
+                        avg = ~ mean(.x, na.rm = TRUE),
+                        se = se),
+                   .names = "{.fn}.{.col}")
+            ) %>%
+  ungroup() %>%
+  SSToLong() %>%
+  drop_na(avg)
+
+df %>%
+  filter(response %in% c("mass.return", "mass.3rd")) %>%
+  mutate(response = factor(response, 
+                           levels = c("mass.return", "mass.3rd"))) %>%
+  ggplot(aes(y = avg, x = response,
+             col = trt.recT,
+             lty = trt.recD, shape = trt.recD,
+             group = trt
+             )) +
+  geom_point(aes(size = N),
+             size = 2, 
+             alpha = 0.9,
+             position = position_dodge(0.15)) +
+  geom_line(position = position_dodge(0.15)) +
+  geom_errorbar(aes(ymax = avg + se, ymin = avg - se),
+                width = 0.5, lty = "solid", show.legend = FALSE,
+                position = position_dodge(0.15)) +
+  facet_wrap(~ interaction(trt.inD, trt.type), scales = "free_x")
+```
+kinda weird lookin graph: (overall not great bc dont have many timepts/data points)
+- some expt bugs become 3rd during trt lol, so the 24.expt panel is ordered weird
+- but also interesting that 24.expt *does* keep growing for a bit... 
+- no data on the 48.expt post-return mass bc i didnt collect that zzzzz... (tho for the most part they are also becoming 3rd after returning)
 
 # # ctrls # 
 

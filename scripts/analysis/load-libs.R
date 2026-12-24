@@ -7,7 +7,7 @@
 library(tidyverse)
 set_theme(theme_bw()) # default: theme_grey
 
-#library(patchwork)
+library(patchwork)
 library(survival) # Surv()
 library(survminer) # ggsurvplot()
 

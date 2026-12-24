@@ -20,7 +20,7 @@ seprop <- function(p, n){
 
 SSToLong <- function(wide_ss){
   wide_ss %>%
-    pivot_longer(cols = starts_with(c("avg", "se", "prop")),
+    pivot_longer(cols = starts_with(c("avg", "se", "prop", "n.")),
                  names_to = c(".value", "response"),
-                 names_pattern = "^(avg|se|prop)\\.(.*)")
+                 names_pattern = "^(avg|se|prop|n)\\.(.*)")
 }
