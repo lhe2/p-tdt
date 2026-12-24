@@ -1,0 +1,67 @@
+---
+title: "tdt stats"
+date: "2026-01-06"
+---
+
+analyse tdt stats
+
+TODO
+- before
+  - import data
+  - import utils
+  - make subsets(?)
+- analysis
+  - effects of cohort; shelves; controls
+  - survival
+  - km stuff
+
+```{r}
+# libraries
+library(tidyverse)
+#library(MuMIn) # for survival nested model comparisons
+library(survival) # for fitting 
+library(survminer) # for plotting
+library(coxme) # mixed effects coxphs (but also frailty() might be enough...)
+
+# pathfinding
+here::i_am("scripts_old/analysis-stats.Rmd")
+library(here)
+
+source(here("scripts_old/wrangle.R"))
+```
+
+## data import + df prep
+```{r}
+# data import
+source(here("scripts_old/R/tidy.R"))
+
+dfs <- bin_wrangled$km # just data for cohort B+ and onward for R2+
+```
+
+```{r}
+# initialising lists
+for (l in c("survObjs", "fits")) {
+  assign(l, list())
+}
+```
+
+## LB TO MOVE OVER
+
+- see 2026-02 LB stats for rec time/masses of hot return bugs
+
+```{r eval=FALSE}
+# make unfalse when this can be organised properly
+
+# df prep
+df <- dfs_tidy$wide %>%
+    mutate(tt.exit = dh.exit - dh.recover)
+
+# exit time of hot bugs only
+mods_rec <- list(
+  ifctrl = lm(tt.exit ~ trt.type, data = df),
+  rectrt = lm(tt.exit ~ trt.duration*trt.recover,
+              data = df %>% filter(trt.duration != 0))
+)
+
+mods_rec %>% GetModelResults()
+```
